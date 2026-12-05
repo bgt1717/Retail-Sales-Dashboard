@@ -3,14 +3,73 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 
-# Configure dashboard
+# -----------------------------------------
+# PAGE CONFIGURATION
+# -----------------------------------------
+
 st.set_page_config(
     page_title="Retail Sales Analytics",
     page_icon="📊",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-# Load dataset
+# -----------------------------------------
+# CUSTOM DARK THEME
+# -----------------------------------------
+
+st.markdown("""
+<style>
+    .stApp {
+        background-color: #0E1117;
+        color: #FAFAFA;
+    }
+
+    [data-testid="stSidebar"] {
+        background-color: #161B22;
+    }
+
+    [data-testid="stMetric"] {
+        background-color: #1C2430;
+        border: 1px solid #303846;
+        padding: 15px;
+        border-radius: 10px;
+    }
+
+    [data-testid="stMetricLabel"] {
+        color: #AAB4C3;
+    }
+
+    [data-testid="stMetricValue"] {
+        color: #FFFFFF;
+    }
+
+    h1, h2, h3 {
+        color: #FFFFFF;
+    }
+
+    .block-container {
+        padding-top: 1.5rem;
+        padding-bottom: 1rem;
+    }
+
+    div[data-testid="stPlotlyChart"] {
+        background-color: #161B22;
+        border-radius: 10px;
+        padding: 5px;
+    }
+
+    hr {
+        border-color: #303846;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+
+# -----------------------------------------
+# LOAD DATA
+# -----------------------------------------
+
 @st.cache_data
 def load_data():
     df = pd.read_csv("data/retail_sales.csv")
@@ -20,40 +79,48 @@ def load_data():
 
 df = load_data()
 
-# Dashboard heading
-st.title("Retail Sales & Pricing Analytics")
-st.caption("Retail performance analysis | 2023–2024")
 
-# Sidebar filters
-st.sidebar.header("Dashboard Filters")
+# -----------------------------------------
+# SIDEBAR FILTERS
+# -----------------------------------------
 
-# Date range filter
+st.sidebar.title("📊 Retail Analytics")
+st.sidebar.caption("Dashboard Filters")
+
+st.sidebar.divider()
+
+# Date range
 min_date = df["Date"].min().date()
 max_date = df["Date"].max().date()
 
 date_range = st.sidebar.date_input(
-    "Select Date Range",
+    "Date Range",
     value=(min_date, max_date),
     min_value=min_date,
     max_value=max_date
 )
 
-# Product category filter
+# Product category
 categories = st.sidebar.multiselect(
     "Product Category",
-    options=df["Product Category"].unique(),
-    default=df["Product Category"].unique()
+    options=sorted(df["Product Category"].dropna().unique()),
+    default=sorted(df["Product Category"].dropna().unique())
 )
 
-# Gender filter
+# Gender
 genders = st.sidebar.multiselect(
     "Customer Gender",
-    options=df["Gender"].dropna().unique(),
-    default=df["Gender"].dropna().unique()
+    options=sorted(df["Gender"].dropna().unique()),
+    default=sorted(df["Gender"].dropna().unique())
 )
 
-# Apply filters
+
+# -----------------------------------------
+# APPLY FILTERS
+# -----------------------------------------
+
 if len(date_range) == 2:
+
     start_date, end_date = date_range
 
     filtered_df = df[
@@ -64,36 +131,69 @@ if len(date_range) == 2:
     ].copy()
 
 else:
-    filtered_df = df[
-        (df["Product Category"].isin(categories)) &
-        (df["Gender"].isin(genders))
-    ].copy()
+    filtered_df = df.iloc[0:0].copy()
 
-# Display selected date range
+
+# -----------------------------------------
+# DASHBOARD HEADER
+# -----------------------------------------
+
+st.title("Retail Sales Analytics")
+
 if len(date_range) == 2:
-    st.caption(f"Showing data from {start_date} to {end_date}")
+    st.caption(
+        f"Retail performance | {start_date} – {end_date}"
+    )
 
-# KPI calculations
+st.divider()
+
+
+# -----------------------------------------
+# KPI CALCULATIONS
+# -----------------------------------------
+
 total_revenue = filtered_df["Total Amount"].sum()
+
 total_transactions = len(filtered_df)
+
 total_units = filtered_df["Quantity"].sum()
+
 average_transaction = filtered_df["Total Amount"].mean()
 
-# KPI cards
+
+# -----------------------------------------
+# KPI CARDS
+# -----------------------------------------
+
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metric("Total Revenue", f"${total_revenue:,.2f}")
-col2.metric("Transactions", f"{total_transactions:,}")
-col3.metric("Units Sold", f"{total_units:,}")
+col1.metric(
+    "Total Revenue",
+    f"${total_revenue:,.2f}"
+)
+
+col2.metric(
+    "Transactions",
+    f"{total_transactions:,}"
+)
+
+col3.metric(
+    "Units Sold",
+    f"{total_units:,}"
+)
+
 col4.metric(
     "Average Sale",
     f"${average_transaction:,.2f}" if pd.notna(average_transaction) else "$0.00"
 )
 
+
 st.divider()
 
-# Revenue by category
-st.subheader("Revenue by Product Category")
+
+# -----------------------------------------
+# CHART 1: REVENUE BY CATEGORY
+# -----------------------------------------
 
 category_sales = (
     filtered_df.groupby("Product Category")["Total Amount"]
@@ -105,20 +205,28 @@ fig = px.bar(
     category_sales,
     x="Product Category",
     y="Total Amount",
-    title="Revenue by Category",
-    labels={
-        "Total Amount": "Revenue ($)",
-        "Product Category": "Category"
-    },
+    title="Revenue by Product Category",
     text_auto=",.0f"
 )
 
-st.plotly_chart(fig, use_container_width=True)
+fig.update_layout(
+    template="plotly_dark",
+    height=300,
+    margin=dict(l=20, r=20, t=50, b=20),
+    paper_bgcolor="#161B22",
+    plot_bgcolor="#161B22",
+    showlegend=False
+)
 
-# Monthly Revenue Trends
-st.divider()
+fig.update_traces(
+    marker_color="#3984CE",
+    textposition="outside"
+)
 
-st.subheader("Monthly Revenue Trends")
+
+# -----------------------------------------
+# CHART 2: MONTHLY REVENUE
+# -----------------------------------------
 
 monthly_sales = (
     filtered_df
@@ -133,26 +241,42 @@ monthly_fig = px.line(
     monthly_sales,
     x="Date",
     y="Total Amount",
-    title="Monthly Revenue",
-    markers=True,
-    labels={
-        "Date": "Month",
-        "Total Amount": "Revenue ($)"
-    }
+    title="Monthly Revenue Trends",
+    markers=True
 )
 
 monthly_fig.update_layout(
-    xaxis_title="Month",
-    yaxis_title="Revenue ($)",
+    template="plotly_dark",
+    height=300,
+    margin=dict(l=20, r=20, t=50, b=20),
+    paper_bgcolor="#161B22",
+    plot_bgcolor="#161B22",
     hovermode="x unified"
 )
 
-st.plotly_chart(monthly_fig, use_container_width=True)
+monthly_fig.update_traces(
+    line_color="#16A085",
+    line_width=3
+)
 
-# Customer Demographics Analysis
+
+# Display charts side by side
+col1, col2 = st.columns(2)
+
+with col1:
+    st.plotly_chart(fig, use_container_width=True)
+
+with col2:
+    st.plotly_chart(monthly_fig, use_container_width=True)
+
+
+# -----------------------------------------
+# CUSTOMER DEMOGRAPHICS
+# -----------------------------------------
+
 st.divider()
 
-st.header("Customer Demographics")
+st.subheader("Customer Demographics")
 
 # Create age groups
 filtered_df["Age Group"] = pd.cut(
@@ -167,7 +291,7 @@ filtered_df["Age Group"] = pd.cut(
     ]
 )
 
-# Calculate revenue by age group
+# Revenue by age
 age_sales = (
     filtered_df.groupby("Age Group", observed=False)["Total Amount"]
     .sum()
@@ -179,14 +303,22 @@ age_fig = px.bar(
     x="Age Group",
     y="Total Amount",
     title="Revenue by Customer Age Group",
-    labels={
-        "Age Group": "Customer Age",
-        "Total Amount": "Revenue ($)"
-    },
     text_auto=",.0f"
 )
 
-st.plotly_chart(age_fig, use_container_width=True)
+age_fig.update_layout(
+    template="plotly_dark",
+    height=280,
+    margin=dict(l=20, r=20, t=50, b=20),
+    paper_bgcolor="#161B22",
+    plot_bgcolor="#161B22",
+    showlegend=False
+)
+
+age_fig.update_traces(
+    marker_color="#3984CE"
+)
+
 
 # Revenue by gender
 gender_sales = (
@@ -200,15 +332,35 @@ gender_fig = px.pie(
     names="Gender",
     values="Total Amount",
     title="Revenue by Customer Gender",
-    hole=0.4
+    hole=0.55
 )
 
-st.plotly_chart(gender_fig, use_container_width=True)
+gender_fig.update_layout(
+    template="plotly_dark",
+    height=280,
+    margin=dict(l=20, r=20, t=50, b=20),
+    paper_bgcolor="#161B22",
+    plot_bgcolor="#161B22"
+)
 
-# Average Transaction Value by Category
+
+# Display demographics side by side
+col1, col2 = st.columns(2)
+
+with col1:
+    st.plotly_chart(age_fig, use_container_width=True)
+
+with col2:
+    st.plotly_chart(gender_fig, use_container_width=True)
+
+
+# -----------------------------------------
+# AVERAGE TRANSACTION VALUE
+# -----------------------------------------
+
 st.divider()
 
-st.header("Average Transaction Value")
+st.subheader("Average Transaction Value by Category")
 
 category_metrics = (
     filtered_df.groupby("Product Category")
@@ -224,19 +376,53 @@ avg_fig = px.bar(
     category_metrics,
     x="Product Category",
     y="Average_Sale",
-    title="Average Transaction Value by Category",
-    labels={
-        "Product Category": "Category",
-        "Average_Sale": "Average Sale ($)"
-    },
+    title="Average Sale by Product Category",
     text_auto="$.2f"
+)
+
+avg_fig.update_layout(
+    template="plotly_dark",
+    height=280,
+    margin=dict(l=20, r=20, t=50, b=20),
+    paper_bgcolor="#161B22",
+    plot_bgcolor="#161B22",
+    showlegend=False
+)
+
+avg_fig.update_traces(
+    marker_color="#16A085",
+    textposition="outside"
 )
 
 st.plotly_chart(avg_fig, use_container_width=True)
 
-# Display metrics
-st.dataframe(
-    category_metrics,
-    use_container_width=True,
-    hide_index=True
+
+# -----------------------------------------
+# TRANSACTION SUMMARY
+# -----------------------------------------
+
+with st.expander("View Category Performance Details"):
+
+    st.dataframe(
+        category_metrics,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.download_button(
+        "Download Category Data",
+        data=category_metrics.to_csv(index=False),
+        file_name="category_performance.csv",
+        mime="text/csv"
+    )
+
+
+# -----------------------------------------
+# FOOTER
+# -----------------------------------------
+
+st.divider()
+
+st.caption(
+    "Retail Sales Analytics Dashboard | Built with Python, Pandas, Streamlit & Plotly"
 )
