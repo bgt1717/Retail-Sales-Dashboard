@@ -30,16 +30,42 @@ st.caption("Retail performance analysis | 2023–2024")
 # Sidebar filters
 st.sidebar.header("Dashboard Filters")
 
+# Date range filter
+min_date = df["Date"].min().date()
+max_date = df["Date"].max().date()
+
+date_range = st.sidebar.date_input(
+    "Select Date Range",
+    value=(min_date, max_date),
+    min_value=min_date,
+    max_value=max_date
+)
+
+# Product category filter
 categories = st.sidebar.multiselect(
     "Product Category",
     options=df["Product Category"].unique(),
     default=df["Product Category"].unique()
 )
 
-# Filter dataset
-filtered_df = df[
-    df["Product Category"].isin(categories)
-]
+# Apply filters
+if len(date_range) == 2:
+    start_date, end_date = date_range
+
+    filtered_df = df[
+        (df["Date"].dt.date >= start_date) &
+        (df["Date"].dt.date <= end_date) &
+        (df["Product Category"].isin(categories))
+    ].copy()
+
+else:
+    filtered_df = df[
+        df["Product Category"].isin(categories)
+    ].copy()
+
+# Display selected date range
+if len(date_range) == 2:
+    st.caption(f"Showing data from {start_date} to {end_date}")
 
 # KPI calculations
 total_revenue = filtered_df["Total Amount"].sum()
@@ -53,7 +79,10 @@ col1, col2, col3, col4 = st.columns(4)
 col1.metric("Total Revenue", f"${total_revenue:,.2f}")
 col2.metric("Transactions", f"{total_transactions:,}")
 col3.metric("Units Sold", f"{total_units:,}")
-col4.metric("Average Sale", f"${average_transaction:,.2f}")
+col4.metric(
+    "Average Sale",
+    f"${average_transaction:,.2f}" if pd.notna(average_transaction) else "$0.00"
+)
 
 st.divider()
 
@@ -117,15 +146,12 @@ monthly_fig.update_layout(
 
 st.plotly_chart(monthly_fig, use_container_width=True)
 
-
 # Customer Demographics Analysis
 st.divider()
 
 st.header("Customer Demographics")
 
 # Create age groups
-# pd.cut() is a Pandas function that takes numerical data and divides it into specific ranges (called bins).
-# Creates bins for age groups and assigns labels to each bin.
 filtered_df["Age Group"] = pd.cut(
     filtered_df["Age"],
     bins=[0, 25, 35, 45, 55, 100],
@@ -160,7 +186,6 @@ age_fig = px.bar(
 
 st.plotly_chart(age_fig, use_container_width=True)
 
-
 # Revenue by gender
 gender_sales = (
     filtered_df.groupby("Gender")["Total Amount"]
@@ -177,8 +202,6 @@ gender_fig = px.pie(
 )
 
 st.plotly_chart(gender_fig, use_container_width=True)
-
-
 
 # Average Transaction Value by Category
 st.divider()
