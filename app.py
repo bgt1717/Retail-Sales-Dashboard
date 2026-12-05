@@ -14,10 +14,7 @@ st.set_page_config(
 @st.cache_data
 def load_data():
     df = pd.read_csv("data/retail_sales.csv")
-
-    # Convert Date column to datetime
     df["Date"] = pd.to_datetime(df["Date"])
-
     return df
 
 
@@ -48,6 +45,13 @@ categories = st.sidebar.multiselect(
     default=df["Product Category"].unique()
 )
 
+# Gender filter
+genders = st.sidebar.multiselect(
+    "Customer Gender",
+    options=df["Gender"].dropna().unique(),
+    default=df["Gender"].dropna().unique()
+)
+
 # Apply filters
 if len(date_range) == 2:
     start_date, end_date = date_range
@@ -55,12 +59,14 @@ if len(date_range) == 2:
     filtered_df = df[
         (df["Date"].dt.date >= start_date) &
         (df["Date"].dt.date <= end_date) &
-        (df["Product Category"].isin(categories))
+        (df["Product Category"].isin(categories)) &
+        (df["Gender"].isin(genders))
     ].copy()
 
 else:
     filtered_df = df[
-        df["Product Category"].isin(categories)
+        (df["Product Category"].isin(categories)) &
+        (df["Gender"].isin(genders))
     ].copy()
 
 # Display selected date range
@@ -114,7 +120,6 @@ st.divider()
 
 st.subheader("Monthly Revenue Trends")
 
-# Group transactions by month
 monthly_sales = (
     filtered_df
     .groupby(filtered_df["Date"].dt.to_period("M"))["Total Amount"]
@@ -122,10 +127,8 @@ monthly_sales = (
     .reset_index()
 )
 
-# Convert period back to string for chart labels
 monthly_sales["Date"] = monthly_sales["Date"].astype(str)
 
-# Create line chart
 monthly_fig = px.line(
     monthly_sales,
     x="Date",
@@ -171,7 +174,6 @@ age_sales = (
     .reset_index()
 )
 
-# Create bar chart
 age_fig = px.bar(
     age_sales,
     x="Age Group",
@@ -218,7 +220,6 @@ category_metrics = (
     .reset_index()
 )
 
-# Create bar chart
 avg_fig = px.bar(
     category_metrics,
     x="Product Category",
